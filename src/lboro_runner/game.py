@@ -20,7 +20,7 @@ def main() -> None:
         con.print(
             Panel(
                 "\n".join(messages),
-                title="???",
+                title="?????",
                 # width=con.width,
                 # height=con.height - 1,
             ),
