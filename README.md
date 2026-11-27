@@ -17,3 +17,4 @@ Coming soon!
 - Command code used to:
   - Explore libraries for terminal menus
   - Create the build script for compiling to exe (`build.py`)
+  <!-- - Implement the typewriter effect -->
