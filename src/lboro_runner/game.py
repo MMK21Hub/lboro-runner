@@ -2,6 +2,7 @@ from blessed import Terminal
 
 # from rich import print
 from rich.console import Console
+from rich.live import Live
 from rich.panel import Panel
 
 
@@ -15,20 +16,15 @@ def main() -> None:
         "Motion-activated lights turn on.",
     ]
 
-    while True:
-        con.clear()
-        con.print(
-            Panel(
-                "\n".join(messages),
-                title="?????",
-                # width=con.width,
-                # height=con.height - 1,
-            ),
-            end="",
-        )
+    def render() -> Panel:
+        return Panel("\n".join(messages), title="?????")
 
-        if last_key:
-            con.print(f"You pressed [bold]{repr(last_key)}[/bold] ")
-
-        with term.cbreak(), term.hidden_cursor():
-            last_key = term.inkey()
+    with (
+        term.cbreak(),
+        Live(render(), console=con, screen=True, auto_refresh=False) as live,
+    ):
+        while True:
+            key = term.inkey(timeout=0.05)
+            if key:
+                messages.append(f"You pressed [bold]{key!r}[/bold]")
+                live.update(render(), refresh=True)
