@@ -1,10 +1,11 @@
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import version
 
-from lboro_runner.game import main
+from .game import main
 
-try:
-    __version__ = version("lboro-runner")
-except PackageNotFoundError:  # running from a source tree, not an installed wheel
+if __package__:
+    __version__ = version(__package__)
+else:
+    # not running as an installed package
     __version__ = "0.0.0"
 
 __all__ = ["__version__", "main"]

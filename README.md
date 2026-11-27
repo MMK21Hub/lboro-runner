@@ -16,3 +16,4 @@ Coming soon!
 - Gemini used to explore libraries for terminal menus
 - Command code used to:
   - Explore libraries for terminal menus
+  - Create the build script for compiling to exe (`build.py`)

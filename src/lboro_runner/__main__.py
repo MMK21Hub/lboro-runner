@@ -1,4 +1,4 @@
-"""Entry point for ``python -m lboro_runner``."""
+"""Entry point for ``python -m lboro_runner``"""
 
 from lboro_runner import main
 
