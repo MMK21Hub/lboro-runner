@@ -1,9 +1,14 @@
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 
 from .game import main
 
-if __package__:
-    __version__ = version(__package__)
+try:
+    package_name = __package__
+except PackageNotFoundError:
+    package_name = None
+
+if package_name:
+    __version__ = version(package_name)
 else:
     # not running as an installed package
     __version__ = "0.0.0"
