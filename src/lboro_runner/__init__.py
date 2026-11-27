@@ -1,2 +1,5 @@
+import lboro_runner.game
+
+
 def main() -> None:
-    print("Hello from lboro-runner!")
+    lboro_runner.game.run()
