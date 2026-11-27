@@ -2,17 +2,33 @@ from blessed import Terminal
 
 # from rich import print
 from rich.console import Console
+from rich.panel import Panel
 
 
 def main() -> None:
     term = Terminal()
     con = Console()
 
-    print(term.home + term.clear + term.move_down(term.height // 2))
-    con.print("[bold black on yellow] hey world ")
+    last_key = None
+    messages = [
+        "[dim]You open your eyes.[/dim]",
+        "Motion-activated lights turn on.",
+    ]
 
-    with term.cbreak(), term.hidden_cursor():
-        inp = term.inkey()
+    while True:
+        con.clear()
+        con.print(
+            Panel(
+                "\n".join(messages),
+                title="???",
+                # width=con.width,
+                # height=con.height - 1,
+            ),
+            end="",
+        )
 
-    print(term.move_down(2))
-    con.print(f"You pressed [bold]{repr(inp)}[/bold] ")
+        if last_key:
+            con.print(f"You pressed [bold]{repr(last_key)}[/bold] ")
+
+        with term.cbreak(), term.hidden_cursor():
+            last_key = term.inkey()
