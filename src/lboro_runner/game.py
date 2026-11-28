@@ -2,8 +2,7 @@ from enum import Enum
 
 from blessed import Terminal
 from blessed.keyboard import Keystroke
-
-# from rich import print
+from rich import print as rich_print
 from rich.console import Console, ConsoleRenderable, Group
 from rich.live import Live
 from rich.panel import Panel
@@ -12,11 +11,22 @@ from rich.panel import Panel
 class Action(Enum):
     LOOK_UP = "Look up at the room"
     CHECK_WATCH = "Check your watch"
+    GO_AHEAD = "Walk forwards"
+    GO_LEFT = "Walk left"
+    GO_RIGHT = "Walk right"
+    GO_BACK = "Turn around and walk back"
+
+
+class Place:
+    class WavyTop(Enum):
+        LOBBY = "Lobby"
+        LOBBY_HALFWAY_UPSTAIRS = "Lobby, halfway up stairs"
 
 
 # Game state
 current_time = "12:00"
 has_looked_at_watch = False
+current_location = Place.WavyTop.LOBBY
 
 # Game state that is also UI state
 location_str = "?????"
@@ -24,7 +34,10 @@ messages = [
     "[dim]You open your eyes.[/dim]",
     "Motion-activated lights turn on.",
 ]
-available_actions = [Action.LOOK_UP, Action.CHECK_WATCH]
+available_actions: dict[str, list[Action]] = {
+    "movement": [Action.LOOK_UP],
+    "other": [Action.CHECK_WATCH],
+}
 
 # UI state only
 MAX_MESSAGES_TO_SHOW = 10
@@ -48,11 +61,13 @@ def visible_messages() -> list[str]:
 def actions_mapping() -> dict[str, Action]:
     """Map keys to actions"""
     mapping = {}
-    for i, action in enumerate(available_actions):
+    i = 1
+    for action in available_actions["movement"] + available_actions["other"]:
         if action == Action.CHECK_WATCH:
             mapping["t"] = action
         else:
-            mapping[str(i + 1)] = action
+            mapping[str(i)] = action
+            i += 1
     return mapping
 
 
@@ -125,13 +140,16 @@ def handle_keystroke(key: Keystroke):
         messages_scroll_position = max(
             messages_scroll_position - MAX_MESSAGES_TO_SHOW, 0
         )
+    elif key.name == "KEY_F3":
+        rich_print(available_actions)
+        messages.append(f"[dim]Actions: {available_actions}[/dim]")
     else:
         pass
         # messages.append(f"You pressed [bold]{key!r}[/bold]")
 
 
 def handle_action(action: Action):
-    global has_looked_at_watch, location_str
+    global has_looked_at_watch, location_str, current_location
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
@@ -145,7 +163,23 @@ def handle_action(action: Action):
         case Action.LOOK_UP:
             messages.append("[dim]You look at the room you're in.[/dim]")
             messages.append(
-                "You realise that you are in [magenta]Wavy Top[/magenta]. There are corridors and rooms all around you."
+                "You realise that you are in [magenta]Wavy Top[/magenta]. There are corridors and rooms all around you. There are stairs in front of you."
             )
             location_str = "[bold]Wavy Top[/bold]"
-            available_actions.remove(Action.LOOK_UP)
+            available_actions["movement"] = [
+                Action.GO_AHEAD,
+                Action.GO_LEFT,
+                Action.GO_RIGHT,
+            ]
+        case Action.GO_AHEAD:
+            # Going up the WAV stairs
+            messages.append("[dim]You walk up the stairs.[/dim]")
+            messages.append(
+                "You're slightly higher now. There's a corridor to the left and rooms to the right."
+            )
+            current_location = Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS
+            available_actions["movement"] = [
+                Action.GO_LEFT,
+                Action.GO_RIGHT,
+                Action.GO_BACK,
+            ]
