@@ -167,6 +167,9 @@ def handle_keystroke(key: Keystroke):
     elif key.name == "KEY_F3":
         rich_print(available_actions)
         messages.append(f"[dim]Actions: {available_actions}[/dim]")
+        messages.append(
+            f"[dim]Location: {current_location}, Facing: {facing_direction}[/dim]"
+        )
     else:
         pass
         # messages.append(f"You pressed [bold]{key!r}[/bold]")
