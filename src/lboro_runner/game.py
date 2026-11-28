@@ -80,6 +80,14 @@ def actions_mapping() -> dict[str, tuple[ActionLabel, Action]]:
     ).items():
         if action == Action.CHECK_WATCH:
             mapping["t"] = (label, action)
+        elif label == ActionLabel.GO_AHEAD:
+            mapping["w"] = (label, action)
+        elif label == ActionLabel.GO_LEFT:
+            mapping["a"] = (label, action)
+        elif label == ActionLabel.GO_RIGHT:
+            mapping["d"] = (label, action)
+        elif label == ActionLabel.GO_BACK:
+            mapping["s"] = (label, action)
         else:
             mapping[str(i)] = (label, action)
             i += 1
@@ -108,7 +116,7 @@ def main() -> None:
         messages_widget = Panel(
             "\n".join(visible_messages()),
             title=location_str,
-            subtitle="[dim]More messages below[/dim]"
+            subtitle="[dim]more messages below...[/dim]"
             if messages_scroll_position > 0
             else None,
         )
@@ -131,16 +139,13 @@ def main() -> None:
 
 def handle_keystroke(key: Keystroke):
     global messages_scroll_position
-    if key.isdigit():
-        action = actions_mapping().get(key)
-        if action:
-            _, action = action
-            # messages.append(f"You chose to [bold]{action}[/bold]")
-            handle_action(action)
-            return
-    elif key == "t":
-        handle_action(Action.CHECK_WATCH)
-    elif key.name == "KEY_UP":
+    action = actions_mapping().get(key)
+    if action:
+        _, action = action
+        # messages.append(f"You chose to [bold]{action}[/bold]")
+        handle_action(action)
+        return
+    if key.name == "KEY_UP":
         messages_scroll_position = min(
             messages_scroll_position + 1, max_messages_scroll_position()
         )
