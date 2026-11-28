@@ -14,13 +14,14 @@ class Action(Enum):
     GO_AHEAD = "Walk forwards"
     GO_LEFT = "Walk left"
     GO_RIGHT = "Walk right"
-    GO_BACK = "Turn around and walk back"
+    GO_BACK = "Turn around and go back"
 
 
 class Place:
     class WavyTop(Enum):
         LOBBY = "Lobby"
         LOBBY_HALFWAY_UPSTAIRS = "Lobby, halfway up stairs"
+        FACING_MAIN_DOORS = "Facing main doors"
 
 
 type AnyPlace = Place.WavyTop
@@ -179,7 +180,7 @@ def handle_action(action: Action):
 
 
 def handle_movement(action: Action):
-    global location_str, current_location
+    global location_str
     if current_location == Place.WavyTop.LOBBY:
         if action == Action.LOOK_UP:
             messages.append("[dim]You look at the room you're in.[/dim]")
@@ -191,6 +192,7 @@ def handle_movement(action: Action):
                 Action.GO_AHEAD,
                 Action.GO_LEFT,
                 Action.GO_RIGHT,
+                Action.GO_BACK,
             ]
         if action == Action.GO_AHEAD:
             # Going up the WAV stairs
@@ -199,13 +201,22 @@ def handle_movement(action: Action):
                 "You're slightly higher now. There's a corridor to the left and rooms to the right."
             )
             go_to_place(Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS)
-
-    if current_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
+        if action == Action.GO_BACK:
+            messages.append("[dim]You turn around to face the other way.[/dim]")
+            messages.append(
+                "Double doors are in front of you. They don't budge. It's a foggy day outside."
+            )
+            go_to_place(Place.WavyTop.FACING_MAIN_DOORS)
+    elif current_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
         if action == Action.GO_BACK:
             messages.append("[dim]You walk back down the stairs.[/dim]")
             go_to_place(Place.WavyTop.LOBBY)
         if action == Action.GO_LEFT:
             pass
+    elif current_location == Place.WavyTop.FACING_MAIN_DOORS:  # noqa: SIM102
+        if action == Action.GO_BACK:
+            messages.append("[dim]You turn around to face the other way.[/dim]")
+            go_to_place(Place.WavyTop.LOBBY)
 
 
 def go_to_place(place: AnyPlace):
@@ -225,3 +236,5 @@ def go_to_place(place: AnyPlace):
                 Action.GO_RIGHT,
                 Action.GO_BACK,
             ]
+        case Place.WavyTop.FACING_MAIN_DOORS:
+            available_actions["movement"] = [Action.GO_BACK]
