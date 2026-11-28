@@ -193,22 +193,30 @@ def handle_movement(action: Action):
             messages.append(
                 "You're slightly higher now. There's a corridor to the left and rooms to the right."
             )
-            current_location = Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS
+            go_to_place(Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS)
+
+    if current_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
+        if action == Action.GO_BACK:
+            messages.append("[dim]You walk back down the stairs.[/dim]")
+            go_to_place(Place.WavyTop.LOBBY)
+        if action == Action.GO_LEFT:
+            pass
+
+
+def go_to_place(place: AnyPlace):
+    global current_location
+    current_location = place
+    match place:
+        case Place.WavyTop.LOBBY:
+            available_actions["movement"] = [
+                Action.GO_AHEAD,
+                Action.GO_LEFT,
+                Action.GO_RIGHT,
+                Action.GO_BACK,
+            ]
+        case Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
             available_actions["movement"] = [
                 Action.GO_LEFT,
                 Action.GO_RIGHT,
                 Action.GO_BACK,
             ]
-
-    if current_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
-        if action == Action.GO_BACK:
-            messages.append("[dim]You walk back down the stairs.[/dim]")
-            current_location = Place.WavyTop.LOBBY
-            available_actions["movement"] = [
-                Action.LOOK_UP,
-                Action.GO_AHEAD,
-                Action.GO_LEFT,
-                Action.GO_RIGHT,
-            ]
-        if action == Action.GO_LEFT:
-            pass
