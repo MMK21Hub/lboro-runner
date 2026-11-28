@@ -216,6 +216,7 @@ def handle_movement(action: Action):
     go_to_place(new_location, new_direction)
 
     # Print flavour text/messages based on their previous location, if applicable
+    printed_flavour_message = True
     if previous_location == Place.WavyTop.LOBBY:
         if action == Action.GO_WEST:
             # Going up the WAV stairs
@@ -243,6 +244,7 @@ def handle_movement(action: Action):
     # Or print a generic message for the direction they travelled in
     else:
         # TODO
+        printed_flavour_message = False
         messages.append(f"[dim]You walk {action.name.split('_')[1].lower()}.[/dim]")
 
     # Print messages based on the new location, if applicable
@@ -254,6 +256,23 @@ def handle_movement(action: Action):
             ActionLabel.ATTEMPT_ENTER_STUDY_ROOM: Action.STUDY_ROOM_LOCKED,
             **available_actions["movement"],
         }
+    if new_location == Place.WavyTop.SOUTH_CORRIDOR:
+        if facing_direction == Cardinal.SOUTH:
+            messages.append(
+                "Rooms line both sides of this section of the corridor. You can see even more corridor ahead of you."
+            )
+        elif facing_direction == Cardinal.NORTH:
+            messages.append(
+                "Rooms line both sides of this section of the corridor. You can see the lobby up ahead."
+            )
+        else:
+            messages.append(
+                "Rooms line both sides of this section of the corridor. You can go left or right."
+            )
+    else:
+        if not printed_flavour_message:
+            # Fallback for if I haven't written a message for this location yet
+            messages.append(f"[dim]You're now in {new_location.value}.[/dim]")
 
 
 def bearing_to_label(bearing: int) -> ActionLabel:
