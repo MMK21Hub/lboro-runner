@@ -6,7 +6,7 @@ class Place:
         LOBBY = "Lobby"
         LOBBY_HALFWAY_UPSTAIRS = "Lobby, halfway up stairs"
         FACING_MAIN_DOORS = "Facing main doors"
-        STUDY_ROOMS = "Study rooms near main entrance"
+        STUDY_ROOMS_NR_MAIN_ENTRANCE = "Study rooms near main entrance"
         NORTH_CORRIDOR = "North corridor"
         SOUTH_CORRIDOR = "South corridor"
         KITCHEN = "Kitchen"
@@ -48,7 +48,7 @@ MAP: Map = {
         Place.WavyTop.LOBBY: {
             W: Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS,
             E: Place.WavyTop.FACING_MAIN_DOORS,
-            S: Place.WavyTop.STUDY_ROOMS,
+            S: Place.WavyTop.STUDY_ROOMS_NR_MAIN_ENTRANCE,
             N: Place.WavyTop.NORTH_CORRIDOR,
         },
         Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS: {
@@ -59,7 +59,7 @@ MAP: Map = {
         Place.WavyTop.FACING_MAIN_DOORS: {
             W: Place.WavyTop.LOBBY,
         },
-        Place.WavyTop.STUDY_ROOMS: {
+        Place.WavyTop.STUDY_ROOMS_NR_MAIN_ENTRANCE: {
             N: Place.WavyTop.LOBBY,
         },
         Place.WavyTop.NORTH_CORRIDOR: {

@@ -17,6 +17,7 @@ class ActionLabel(Enum):
     GO_LEFT = "Walk left"
     GO_RIGHT = "Walk right"
     GO_BACK = "Turn around and go back"
+    ATTEMPT_ENTER_STUDY_ROOM = "Attempt to enter a study room"
 
 
 class Action(Enum):
@@ -26,6 +27,7 @@ class Action(Enum):
     GO_EAST = auto()
     GO_SOUTH = auto()
     GO_WEST = auto()
+    STUDY_ROOM_LOCKED = auto()
 
 
 type ActionsMap = dict[ActionLabel, Action]
@@ -189,6 +191,10 @@ def handle_action(action: Action):
             # 1 minute passes on every move
             current_time += 1
             handle_movement(action)
+        case Action.STUDY_ROOM_LOCKED:
+            messages.append(
+                "You try to open a study room door. Unfortunately, it's locked."
+            )
 
 
 def handle_movement(action: Action):
@@ -201,7 +207,7 @@ def handle_movement(action: Action):
         return
     go_to_place(new_location, new_direction)
 
-    # Print flavour text/messages based on their previous/new location, if applicable
+    # Print flavour text/messages based on their previous location, if applicable
     if previous_location == Place.WavyTop.LOBBY:
         if action == Action.GO_WEST:
             # Going up the WAV stairs
@@ -214,14 +220,32 @@ def handle_movement(action: Action):
             messages.append(
                 "Double doors are in front of you. They don't budge. It's a foggy day outside."
             )
+        if action == Action.GO_SOUTH:
+            messages.append(
+                "[dim]You walk past an accessible lift and into an enclosed hallway.[/dim]"
+            )
     elif previous_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
         if action == Action.GO_EAST:
             messages.append("[dim]You walk back down the stairs.[/dim]")
         if action == Action.GO_SOUTH:
             pass
-    elif previous_location == Place.WavyTop.FACING_MAIN_DOORS:  # noqa: SIM102
+    elif previous_location == Place.WavyTop.FACING_MAIN_DOORS:
         if action == Action.GO_WEST:
             messages.append("[dim]You turn around to face the other way.[/dim]")
+    # Or print a generic message for the direction they travelled in
+    else:
+        # TODO
+        messages.append(f"[dim]You walk {action.name.split('_')[1].lower()}.[/dim]")
+
+    # Print messages based on the new location, if applicable
+    if new_location == Place.WavyTop.STUDY_ROOMS_NR_MAIN_ENTRANCE:
+        messages.append(
+            "You see a sofa, a table, some spinny chairs, and some medium-sized study rooms."
+        )
+        available_actions["movement"] = {
+            ActionLabel.ATTEMPT_ENTER_STUDY_ROOM: Action.STUDY_ROOM_LOCKED,
+            **available_actions["movement"],
+        }
 
 
 def bearing_to_label(bearing: int) -> ActionLabel:
@@ -269,8 +293,20 @@ def go_to_place(place: AnyPlace, facing: Cardinal):
     current_location = place
     facing_direction = facing
     destinations = MAP[current_building][current_location]
-    available_actions["movement"] = {}
-    for cardinal in destinations:
-        bearing = (cardinal.value - facing_direction.value) % 360
-        label = bearing_to_label(bearing)
-        available_actions["movement"][label] = cardinal_to_action(cardinal)
+    new_actions = {}
+    # Ensure the order of directions in the UI is always consistent
+    for direction in [
+        ActionLabel.GO_AHEAD,
+        ActionLabel.GO_LEFT,
+        ActionLabel.GO_RIGHT,
+        ActionLabel.GO_BACK,
+    ]:
+        # Lil' linear search to see if we can go in this direction
+        for cardinal in destinations:
+            current_label = bearing_to_label(
+                (cardinal.value - facing_direction.value) % 360
+            )
+            # ...if we can, then, add it to the actions list
+            if direction == current_label:
+                new_actions[current_label] = cardinal_to_action(cardinal)
+    available_actions["movement"] = new_actions
