@@ -27,8 +27,8 @@ type AnyPlace = Place.WavyTop
 
 
 # Game state
-current_time = "12:00"
-has_looked_at_watch = False
+current_time: int = 12 * 60  # Start at 12:00 (midday)
+last_seen_time: int | None = None
 current_location: AnyPlace = Place.WavyTop.LOBBY
 
 # Game state that is also UI state
@@ -48,7 +48,9 @@ messages_scroll_position = 0  # messages scrolled up from the newest message
 
 
 def stringify_time() -> str:
-    return f"[dark_orange]{current_time}[/dark_orange]"
+    hours = current_time // 60
+    minutes = current_time % 60
+    return f"[dark_orange]{hours:02d}:{minutes:02d}[/dark_orange]"
 
 
 def max_messages_scroll_position() -> int:
@@ -152,17 +154,18 @@ def handle_keystroke(key: Keystroke):
 
 
 def handle_action(action: Action):
-    global has_looked_at_watch
+    global has_looked_at_watch, current_time, last_seen_time
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
             message = (
                 f"The time hasn't moved at all. It's still {stringify_time()}."
-                if has_looked_at_watch
+                if last_seen_time == current_time
                 else f"The watch's 1.3″ IPS captive touchscreen is dim, but you can see that it's {stringify_time()}."
             )
             messages.append(message)
             has_looked_at_watch = True
+            last_seen_time = current_time
         case (
             Action.LOOK_UP
             | Action.GO_AHEAD
@@ -170,6 +173,8 @@ def handle_action(action: Action):
             | Action.GO_RIGHT
             | Action.GO_BACK
         ):
+            # 1 minute passes on every move
+            current_time += 1
             handle_movement(action)
 
 
