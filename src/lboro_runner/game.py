@@ -45,16 +45,31 @@ def visible_messages() -> list[str]:
     return messages[oldest_shown:newest_shown]
 
 
+def actions_mapping() -> dict[str, Action]:
+    """Map keys to actions"""
+    mapping = {}
+    for i, action in enumerate(available_actions):
+        if action == Action.CHECK_WATCH:
+            mapping["t"] = action
+        else:
+            mapping[str(i + 1)] = action
+    return mapping
+
+
+def action_line(key: str, action: Action) -> str:
+    if key.isdigit():
+        return f"[magenta]{key}[/magenta]. {action.value}"
+    else:
+        return f"[magenta]{key}[/magenta]  {action.value}"
+
+
 def main() -> None:
     term = Terminal()
     con = Console()
 
     def render() -> ConsoleRenderable:
         actions_widget = "\n".join(
-            [
-                f"[magenta]{i + 1}[/magenta]. {action.value}"
-                for i, action in enumerate(available_actions)
-            ]
+            [action_line(key, action) for key, action in actions_mapping().items()]
         )
 
         messages_widget = Panel(
@@ -84,12 +99,13 @@ def main() -> None:
 def handle_keystroke(key: Keystroke):
     global messages_scroll_position
     if key.isdigit():
-        action_index = int(key) - 1
-        if 0 <= action_index < len(available_actions):
-            action = available_actions[action_index]
+        action = actions_mapping().get(key)
+        if action:
             # messages.append(f"You chose to [bold]{action}[/bold]")
             handle_action(action)
             return
+    elif key == "t":
+        handle_action(Action.CHECK_WATCH)
     elif key.name == "KEY_UP":
         messages_scroll_position = min(
             messages_scroll_position + 1, max_messages_scroll_position()
@@ -115,7 +131,7 @@ def handle_keystroke(key: Keystroke):
 
 
 def handle_action(action: Action):
-    global has_looked_at_watch
+    global has_looked_at_watch, location_str
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
@@ -128,5 +144,8 @@ def handle_action(action: Action):
             has_looked_at_watch = True
         case Action.LOOK_UP:
             messages.append("[dim]You look at the room you're in.[/dim]")
-            messages.append("You realise that you are in [magenta]Wavy Top[/magenta].")
+            messages.append(
+                "You realise that you are in [magenta]Wavy Top[/magenta]. There are corridors and rooms all around you."
+            )
+            location_str = "[bold]Wavy Top[/bold]"
             available_actions.remove(Action.LOOK_UP)
