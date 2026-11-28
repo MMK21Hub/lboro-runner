@@ -23,10 +23,13 @@ class Place:
         LOBBY_HALFWAY_UPSTAIRS = "Lobby, halfway up stairs"
 
 
+type AnyPlace = Place.WavyTop
+
+
 # Game state
 current_time = "12:00"
 has_looked_at_watch = False
-current_location = Place.WavyTop.LOBBY
+current_location: AnyPlace = Place.WavyTop.LOBBY
 
 # Game state that is also UI state
 location_str = "?????"
@@ -149,7 +152,7 @@ def handle_keystroke(key: Keystroke):
 
 
 def handle_action(action: Action):
-    global has_looked_at_watch, location_str, current_location
+    global has_looked_at_watch
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
@@ -160,7 +163,20 @@ def handle_action(action: Action):
             )
             messages.append(message)
             has_looked_at_watch = True
-        case Action.LOOK_UP:
+        case (
+            Action.LOOK_UP
+            | Action.GO_AHEAD
+            | Action.GO_LEFT
+            | Action.GO_RIGHT
+            | Action.GO_BACK
+        ):
+            handle_movement(action)
+
+
+def handle_movement(action: Action):
+    global location_str, current_location
+    if current_location == Place.WavyTop.LOBBY:
+        if action == Action.LOOK_UP:
             messages.append("[dim]You look at the room you're in.[/dim]")
             messages.append(
                 "You realise that you are in [magenta]Wavy Top[/magenta]. There are corridors and rooms all around you. There are stairs in front of you."
@@ -171,7 +187,7 @@ def handle_action(action: Action):
                 Action.GO_LEFT,
                 Action.GO_RIGHT,
             ]
-        case Action.GO_AHEAD:
+        if action == Action.GO_AHEAD:
             # Going up the WAV stairs
             messages.append("[dim]You walk up the stairs.[/dim]")
             messages.append(
@@ -183,3 +199,16 @@ def handle_action(action: Action):
                 Action.GO_RIGHT,
                 Action.GO_BACK,
             ]
+
+    if current_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
+        if action == Action.GO_BACK:
+            messages.append("[dim]You walk back down the stairs.[/dim]")
+            current_location = Place.WavyTop.LOBBY
+            available_actions["movement"] = [
+                Action.LOOK_UP,
+                Action.GO_AHEAD,
+                Action.GO_LEFT,
+                Action.GO_RIGHT,
+            ]
+        if action == Action.GO_LEFT:
+            pass
