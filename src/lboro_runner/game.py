@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import Enum, auto
 
 from blessed import Terminal
 from blessed.keyboard import Keystroke
@@ -7,8 +7,10 @@ from rich.console import Console, ConsoleRenderable, Group
 from rich.live import Live
 from rich.panel import Panel
 
+from lboro_runner.map import MAP, AnyPlace, Cardinal, Place
 
-class Action(Enum):
+
+class ActionLabel(Enum):
     LOOK_UP = "Look up at the room"
     CHECK_WATCH = "Check your watch"
     GO_AHEAD = "Walk forwards"
@@ -17,20 +19,23 @@ class Action(Enum):
     GO_BACK = "Turn around and go back"
 
 
-class Place:
-    class WavyTop(Enum):
-        LOBBY = "Lobby"
-        LOBBY_HALFWAY_UPSTAIRS = "Lobby, halfway up stairs"
-        FACING_MAIN_DOORS = "Facing main doors"
+class Action(Enum):
+    LOOK_UP = auto()
+    CHECK_WATCH = auto()
+    GO_NORTH = auto()
+    GO_EAST = auto()
+    GO_SOUTH = auto()
+    GO_WEST = auto()
 
 
-type AnyPlace = Place.WavyTop
-
+type ActionsMap = dict[ActionLabel, Action]
 
 # Game state
 current_time: int = 12 * 60  # Start at 12:00 (midday)
 last_seen_time: int | None = None
+current_building: type[AnyPlace] = Place.WavyTop
 current_location: AnyPlace = Place.WavyTop.LOBBY
+facing_direction: Cardinal = Cardinal.WEST
 
 # Game state that is also UI state
 location_str = "?????"
@@ -38,9 +43,9 @@ messages = [
     "[dim]You open your eyes.[/dim]",
     "Motion-activated lights turn on.",
 ]
-available_actions: dict[str, list[Action]] = {
-    "movement": [Action.LOOK_UP],
-    "other": [Action.CHECK_WATCH],
+available_actions: dict[str, ActionsMap] = {
+    "movement": {ActionLabel.LOOK_UP: Action.LOOK_UP},
+    "other": {ActionLabel.CHECK_WATCH: Action.CHECK_WATCH},
 }
 
 # UI state only
@@ -64,24 +69,26 @@ def visible_messages() -> list[str]:
     return messages[oldest_shown:newest_shown]
 
 
-def actions_mapping() -> dict[str, Action]:
-    """Map keys to actions"""
+def actions_mapping() -> dict[str, tuple[ActionLabel, Action]]:
+    """Map keys to actions and labels"""
     mapping = {}
     i = 1
-    for action in available_actions["movement"] + available_actions["other"]:
+    for label, action in (
+        available_actions["movement"] | available_actions["other"]
+    ).items():
         if action == Action.CHECK_WATCH:
-            mapping["t"] = action
+            mapping["t"] = (label, action)
         else:
-            mapping[str(i)] = action
+            mapping[str(i)] = (label, action)
             i += 1
     return mapping
 
 
-def action_line(key: str, action: Action) -> str:
+def action_line(key: str, label: ActionLabel) -> str:
     if key.isdigit():
-        return f"[magenta]{key}[/magenta]. {action.value}"
+        return f"[magenta]{key}[/magenta]. {label.value}"
     else:
-        return f"[magenta]{key}[/magenta]  {action.value}"
+        return f"[magenta]{key}[/magenta]  {label.value}"
 
 
 def main() -> None:
@@ -90,7 +97,10 @@ def main() -> None:
 
     def render() -> ConsoleRenderable:
         actions_widget = "\n".join(
-            [action_line(key, action) for key, action in actions_mapping().items()]
+            [
+                action_line(key, label)
+                for key, (label, action) in actions_mapping().items()
+            ]
         )
 
         messages_widget = Panel(
@@ -122,6 +132,7 @@ def handle_keystroke(key: Keystroke):
     if key.isdigit():
         action = actions_mapping().get(key)
         if action:
+            _, action = action
             # messages.append(f"You chose to [bold]{action}[/bold]")
             handle_action(action)
             return
@@ -155,7 +166,7 @@ def handle_keystroke(key: Keystroke):
 
 
 def handle_action(action: Action):
-    global has_looked_at_watch, current_time, last_seen_time
+    global has_looked_at_watch, current_time, last_seen_time, location_str
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
@@ -167,74 +178,99 @@ def handle_action(action: Action):
             messages.append(message)
             has_looked_at_watch = True
             last_seen_time = current_time
-        case (
-            Action.LOOK_UP
-            | Action.GO_AHEAD
-            | Action.GO_LEFT
-            | Action.GO_RIGHT
-            | Action.GO_BACK
-        ):
+        case Action.LOOK_UP:
+            messages.append("[dim]You look at the room you're in.[/dim]")
+            messages.append(
+                "You realise that you are in [magenta]Wavy Top[/magenta]. There are corridors and rooms all around you. There are stairs in front of you."
+            )
+            location_str = "[bold]Wavy Top[/bold]"
+            go_to_place(Place.WavyTop.LOBBY, Cardinal.WEST)
+        case Action.GO_NORTH | Action.GO_EAST | Action.GO_SOUTH | Action.GO_WEST:
             # 1 minute passes on every move
             current_time += 1
             handle_movement(action)
 
 
 def handle_movement(action: Action):
-    global location_str
-    if current_location == Place.WavyTop.LOBBY:
-        if action == Action.LOOK_UP:
-            messages.append("[dim]You look at the room you're in.[/dim]")
-            messages.append(
-                "You realise that you are in [magenta]Wavy Top[/magenta]. There are corridors and rooms all around you. There are stairs in front of you."
-            )
-            location_str = "[bold]Wavy Top[/bold]"
-            available_actions["movement"] = [
-                Action.GO_AHEAD,
-                Action.GO_LEFT,
-                Action.GO_RIGHT,
-                Action.GO_BACK,
-            ]
-        if action == Action.GO_AHEAD:
+    # Actually update the game state
+    previous_location = current_location
+    new_direction = action_to_cardinal(action)
+    new_location = MAP[current_building][current_location].get(new_direction)
+    if not new_location:
+        messages.append("[red]That move is illegal! (you should never see this)[/red]")
+        return
+    go_to_place(new_location, new_direction)
+
+    # Print flavour text/messages based on their previous/new location, if applicable
+    if previous_location == Place.WavyTop.LOBBY:
+        if action == Action.GO_WEST:
             # Going up the WAV stairs
             messages.append("[dim]You walk up the stairs.[/dim]")
             messages.append(
                 "You're slightly higher now. There's a corridor to the left and rooms to the right."
             )
-            go_to_place(Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS)
-        if action == Action.GO_BACK:
+        if action == Action.GO_EAST:
             messages.append("[dim]You turn around to face the other way.[/dim]")
             messages.append(
                 "Double doors are in front of you. They don't budge. It's a foggy day outside."
             )
-            go_to_place(Place.WavyTop.FACING_MAIN_DOORS)
-    elif current_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
-        if action == Action.GO_BACK:
+    elif previous_location == Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
+        if action == Action.GO_EAST:
             messages.append("[dim]You walk back down the stairs.[/dim]")
-            go_to_place(Place.WavyTop.LOBBY)
-        if action == Action.GO_LEFT:
+        if action == Action.GO_SOUTH:
             pass
-    elif current_location == Place.WavyTop.FACING_MAIN_DOORS:  # noqa: SIM102
-        if action == Action.GO_BACK:
+    elif previous_location == Place.WavyTop.FACING_MAIN_DOORS:  # noqa: SIM102
+        if action == Action.GO_WEST:
             messages.append("[dim]You turn around to face the other way.[/dim]")
-            go_to_place(Place.WavyTop.LOBBY)
 
 
-def go_to_place(place: AnyPlace):
-    global current_location
+def bearing_to_label(bearing: int) -> ActionLabel:
+    match bearing:
+        case 0:
+            return ActionLabel.GO_AHEAD
+        case 90:
+            return ActionLabel.GO_RIGHT
+        case 180:
+            return ActionLabel.GO_BACK
+        case 270:
+            return ActionLabel.GO_LEFT
+        case _:
+            raise ValueError(f"Unexpected bearing value: {bearing}")
+
+
+def action_to_cardinal(action: Action) -> Cardinal:
+    match action:
+        case Action.GO_NORTH:
+            return Cardinal.NORTH
+        case Action.GO_EAST:
+            return Cardinal.EAST
+        case Action.GO_SOUTH:
+            return Cardinal.SOUTH
+        case Action.GO_WEST:
+            return Cardinal.WEST
+        case _:
+            raise ValueError(f"Cannot convert {action} to cardinal direction")
+
+
+def cardinal_to_action(cardinal: Cardinal) -> Action:
+    match cardinal:
+        case Cardinal.NORTH:
+            return Action.GO_NORTH
+        case Cardinal.EAST:
+            return Action.GO_EAST
+        case Cardinal.SOUTH:
+            return Action.GO_SOUTH
+        case Cardinal.WEST:
+            return Action.GO_WEST
+
+
+def go_to_place(place: AnyPlace, facing: Cardinal):
+    global current_location, facing_direction
     current_location = place
-    match place:
-        case Place.WavyTop.LOBBY:
-            available_actions["movement"] = [
-                Action.GO_AHEAD,
-                Action.GO_LEFT,
-                Action.GO_RIGHT,
-                Action.GO_BACK,
-            ]
-        case Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS:
-            available_actions["movement"] = [
-                Action.GO_LEFT,
-                Action.GO_RIGHT,
-                Action.GO_BACK,
-            ]
-        case Place.WavyTop.FACING_MAIN_DOORS:
-            available_actions["movement"] = [Action.GO_BACK]
+    facing_direction = facing
+    destinations = MAP[current_building][current_location]
+    available_actions["movement"] = {}
+    for cardinal in destinations:
+        bearing = (cardinal.value - facing_direction.value) % 360
+        label = bearing_to_label(bearing)
+        available_actions["movement"][label] = cardinal_to_action(cardinal)
