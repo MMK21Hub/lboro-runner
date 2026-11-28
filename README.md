@@ -4,7 +4,23 @@
 
 ## Usage
 
-Coming soon!
+### Running with `uv` (recommended)
+
+Requirements: Python 3.13 and `uv` installed ([docs.astral.sh/uv](https://docs.astral.sh/uv/)).
+
+Simply run:
+
+```bash
+uv run lboro-runner
+```
+
+### Compiling to a `.exe`
+
+Requirements: Being on Windows, and having PyInstaller available
+
+```bash
+py build.py
+```
 
 ## More documentation files
 
