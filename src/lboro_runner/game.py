@@ -18,6 +18,7 @@ class ActionLabel(Enum):
     GO_RIGHT = "Walk right"
     GO_BACK = "Turn around and go back"
     ATTEMPT_ENTER_STUDY_ROOM = "Attempt to enter a study room"
+    SPIN_CHAIR = "Spin on a chair"
     PICK_UP_BAR = "Pick up the chocolate bar"
 
 
@@ -29,6 +30,7 @@ class Action(Enum):
     GO_SOUTH = auto()
     GO_WEST = auto()
     STUDY_ROOM_LOCKED = auto()
+    SPIN_CHAIR = auto()
     PICK_UP_BAR = auto()
 
 
@@ -41,6 +43,8 @@ current_building: type[AnyPlace] = Place.WavyTop
 current_location: AnyPlace = Place.WavyTop.LOBBY
 facing_direction: Cardinal = Cardinal.WEST
 picked_up_bar = False
+current_weather = "a foggy day"
+chair_spins = 0
 
 # Game state that is also UI state
 location_str = "?????"
@@ -116,9 +120,10 @@ def main() -> None:
             ]
         )
 
+        level = -1 if current_location == Place.WavyTop.BASEMENT else 0
         messages_widget = Panel(
             "\n".join(visible_messages()),
-            title=location_str,
+            title=f"{location_str} • level {level} • [dim]facing {facing_direction.name.lower()}[/dim]",
             subtitle="[dim]more messages below...[/dim]"
             if messages_scroll_position > 0
             else None,
@@ -184,7 +189,9 @@ def handle_action(action: Action):
         current_time, \
         last_seen_time, \
         location_str, \
-        picked_up_bar
+        picked_up_bar, \
+        current_weather, \
+        chair_spins
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
@@ -211,6 +218,17 @@ def handle_action(action: Action):
             messages.append(
                 "You try to open a study room door. Unfortunately, it's locked."
             )
+        case Action.SPIN_CHAIR:
+            chair_spins += 1
+            messages.append("[bold]Weeeeeeeee![/bold]")
+            messages.append(r"\[spin.gif]")
+            if chair_spins < 3:
+                messages.append("[dim]That was quite fun.[/dim]")
+            elif chair_spins < 6:
+                messages.append("[dim]You feel a bit dizzy.[/dim]")
+            else:
+                messages.append("[dim]You feel very dizzy.[/dim]")
+                available_actions["movement"].pop(ActionLabel.SPIN_CHAIR)
         case Action.PICK_UP_BAR:
             if picked_up_bar:
                 return messages.append("[red]Wait, t-that's no longer allowed![/red]")
@@ -218,7 +236,11 @@ def handle_action(action: Action):
             messages.append(
                 "Congrats! You got [dark_orange]1x[/dark_orange] [magenta]Cadbury Brunch Chunky Choc Chips[/magenta]."
             )
+            messages.append(
+                "[dim]You put it in your fleece pocket so it doesn't melt.[/dim]"
+            )
             picked_up_bar = True
+            current_weather = "slightly sunny"  # pathetic pathetic fallacy
             available_actions["movement"].pop(ActionLabel.PICK_UP_BAR)
 
 
@@ -232,6 +254,13 @@ def handle_movement(action: Action):
         return
     go_to_place(new_location, new_direction)
 
+    # The messages we print are split into two parts:
+    # 1. A description of what you've just done "you walk up the stairs"
+    #    it's usually printed in dim text
+    #    (the fallback for this is "you walk [cardinal]")
+    # 2. A description of what you see in this new location
+    #    (the fallback for this is "you're now in [location]")
+
     # Print flavour text/messages based on their previous location, if applicable
     printed_flavour_message = True
     if previous_location == Place.WavyTop.LOBBY:
@@ -244,7 +273,7 @@ def handle_movement(action: Action):
         if action == Action.GO_EAST:
             messages.append("[dim]You turn around to face the other way.[/dim]")
             messages.append(
-                "Double doors are in front of you. They don't budge. It's a foggy day outside."
+                f"Double doors are in front of you. They don't budge. It's {current_weather} outside."
             )
         if action == Action.GO_SOUTH:
             messages.append(
@@ -258,6 +287,23 @@ def handle_movement(action: Action):
     elif previous_location == Place.WavyTop.FACING_MAIN_DOORS:
         if action == Action.GO_WEST:
             messages.append("[dim]You turn around to face the other way.[/dim]")
+    elif new_location == Place.WavyTop.BASEMENT_STAIRS_1:
+        if facing_direction == Cardinal.EAST:
+            messages.append(
+                "You walk through some doors and see a staircase going downwards. It's really dark."
+            )
+        else:
+            messages.append(
+                "[dim]You walk back through the staircase doors and into the corridor.[/dim]"
+            )
+    elif new_location == Place.WavyTop.BASEMENT_STAIRS_2:
+        if previous_location == Place.WavyTop.BASEMENT_STAIRS_1:
+            messages.append(
+                "[dim]You walk halfway down the stairs and turn a corner.[/dim]"
+            )
+    elif new_location == Place.WavyTop.BASEMENT:
+        if facing_direction == Cardinal.EAST:
+            messages.append("[dim]You get to the bottom of the stairs.[/dim]")
     # Or print a generic message for the direction they travelled in
     else:
         # TODO
@@ -272,6 +318,7 @@ def handle_movement(action: Action):
         )
         available_actions["movement"] = {
             ActionLabel.ATTEMPT_ENTER_STUDY_ROOM: Action.STUDY_ROOM_LOCKED,
+            ActionLabel.SPIN_CHAIR: Action.SPIN_CHAIR,
             **available_actions["movement"],
         }
     elif new_location == Place.WavyTop.SOUTH_CORRIDOR_1:
@@ -310,10 +357,48 @@ def handle_movement(action: Action):
             messages.append(
                 "Rooms line both sides of this section of the corridor. You can go left or right."
             )
+    elif new_location == Place.WavyTop.COMPUTER_LAB_AREA:
+        directions = {
+            "computers": "right" if facing_direction == Cardinal.SOUTH else "left",
+            "classrooms": "left" if facing_direction == Cardinal.SOUTH else "right",
+        }
+        if facing_direction in (Cardinal.NORTH, Cardinal.SOUTH):
+            messages.append(
+                f"This area's a bit more open. There's a lot of computers to the {directions['computers']} of you, and some classrooms to the {directions['classrooms']} of you."
+            )
+        else:
+            messages.append(
+                "This area feels open, and you remember seeing computers somewhere here."
+            )
+    elif new_location == Place.WavyTop.SOUTH_EXIT:
+        wish = (
+            " You wish you could go outside to enjoy some food in the fresh air."
+            if picked_up_bar
+            else " You wish you had something to eat."
+        )
+        messages.append(
+            f"You look out through the fire exit. Outside, it's {current_weather}.{wish}"
+        )
+    elif new_location == Place.WavyTop.BASEMENT_STAIRS_2:
+        if facing_direction == Cardinal.EAST:
+            messages.append(
+                "The stairs below are even darker, but you can see a red glow coming from the bottom."
+            )
+        else:
+            messages.append("[dim]You start to walk back up the stairs.[/dim]")
+    elif new_location == Place.WavyTop.BASEMENT:
+        if facing_direction == Cardinal.EAST:
+            messages.append(
+                "You realise that you're in [magenta]WAVB01[/magenta]. "
+                "It's dark and you can't find a light switch, but you can make out 107 tiered seats with wooden desks. "
+                "Unfortunately, there's nothing to do in here."
+            )
+        else:
+            messages.append("[dim]You enter [magenta]WAVB01[/magenta].[/dim]")
     else:
         if not printed_flavour_message:
             # Fallback for if I haven't written a message for this location yet
-            messages.append(f"[dim]You're now in {new_location.value}.[/dim]")
+            messages.append(f"[dim]You're now in {new_location.value.lower()}.[/dim]")
 
 
 def bearing_to_label(bearing: int) -> ActionLabel:
