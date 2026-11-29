@@ -51,12 +51,14 @@ MAP: Map = {
             W: Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS,
             E: Place.WavyTop.FACING_MAIN_DOORS,
             S: Place.WavyTop.STUDY_ROOMS_NR_MAIN_ENTRANCE,
-            N: Place.WavyTop.NORTH_CORRIDOR,
+            # N: Place.WavyTop.NORTH_CORRIDOR,
+            # TODO: this section of the building isn't done yet
         },
         Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS: {
             E: Place.WavyTop.LOBBY,
             S: Place.WavyTop.SOUTH_CORRIDOR_1,
-            N: Place.WavyTop.BOTTOM_OF_BROCKINGTON_STAIRS,
+            # N: Place.WavyTop.BOTTOM_OF_BROCKINGTON_STAIRS,
+            # TODO: this section isn't done yet either
         },
         Place.WavyTop.FACING_MAIN_DOORS: {
             W: Place.WavyTop.LOBBY,
@@ -123,5 +125,3 @@ MAP: Map = {
         },
     }
 }
-
-1
