@@ -32,5 +32,7 @@ py build.py
 - Gemini used to explore libraries for terminal menus
 - Command code used to:
   - Explore libraries for terminal menus
-  - Create the build script for compiling to exe (`build.py`)
-  <!-- - Implement the typewriter effect -->
+  - Design and implementing the build script for compiling to exe (`build.py`)
+  - Implement the terminal feature
+
+No AI-generated assets or copy are present in this game.
