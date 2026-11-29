@@ -1,3 +1,6 @@
+import getpass
+import os
+import platform
 from enum import Enum, auto
 
 from blessed import Terminal
@@ -20,6 +23,7 @@ class ActionLabel(Enum):
     ATTEMPT_ENTER_STUDY_ROOM = "Attempt to enter a study room"
     SPIN_CHAIR = "Spin on a chair"
     PICK_UP_BAR = "Pick up the chocolate bar"
+    LOG_ON = "Attempt to log on to a computer"
 
 
 class Action(Enum):
@@ -32,6 +36,7 @@ class Action(Enum):
     STUDY_ROOM_LOCKED = auto()
     SPIN_CHAIR = auto()
     PICK_UP_BAR = auto()
+    USE_COMPUTER = auto()
 
 
 type ActionsMap = dict[ActionLabel, Action]
@@ -56,10 +61,39 @@ available_actions: dict[str, ActionsMap] = {
     "movement": {ActionLabel.LOOK_UP: Action.LOOK_UP},
     "other": {ActionLabel.CHECK_WATCH: Action.CHECK_WATCH},
 }
+computer_mode = False
+computer_shall_lines = []
 
 # UI state only
 MAX_MESSAGES_TO_SHOW = 10
 messages_scroll_position = 0  # messages scrolled up from the newest message
+
+
+def system_os() -> str:
+    match platform.system():
+        case "Windows":
+            return "Windows 11"
+        case "Darwin":
+            return "macOS"
+        case "Linux":
+            return "Linux"
+        case _:
+            return "Windows 11"
+
+
+def shell_prompt() -> str:
+    try:
+        username = getpass.getuser()
+    except OSError:
+        username = "user"
+    hostname = platform.node() or "lab-pc"
+    cwd = os.getcwd() or "~"
+    if platform.system() == "Windows":
+        return f"{cwd}>"
+    elif platform.system() == "Linux":
+        return f"[{username}@{hostname} {cwd}]$"
+    else:
+        return f"{username}@{hostname}:{cwd}$"
 
 
 def stringify_time() -> str:
@@ -129,6 +163,10 @@ def main() -> None:
             else None,
         )
 
+        computer_shell_widget = Panel(
+            "\n".join(computer_shall_lines), title=shell_prompt()
+        )
+
         return Group(
             messages_widget,
             actions_widget,
@@ -191,7 +229,8 @@ def handle_action(action: Action):
         location_str, \
         picked_up_bar, \
         current_weather, \
-        chair_spins
+        chair_spins, \
+        computer_mode
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
@@ -242,6 +281,20 @@ def handle_action(action: Action):
             picked_up_bar = True
             current_weather = "slightly sunny"  # pathetic pathetic fallacy
             available_actions["movement"].pop(ActionLabel.PICK_UP_BAR)
+        case Action.USE_COMPUTER:
+            messages.append(
+                "[dim]You drop your rucksack and sit down in front of a computer.[/dim]"
+            )
+            messages.append(
+                f"It's running [magenta]{system_os()}[/magenta], your preferred OS."
+            )
+            log_in = (
+                "hit Ctrl+Shift+Esc and log in"
+                if system_os() == "Windows 11"
+                else "log in"
+            )
+            messages.append(f"[dim]You {log_in}.[/dim]")
+            computer_mode = True
 
 
 def handle_movement(action: Action):
@@ -304,6 +357,8 @@ def handle_movement(action: Action):
     elif new_location == Place.WavyTop.BASEMENT:
         if facing_direction == Cardinal.EAST:
             messages.append("[dim]You get to the bottom of the stairs.[/dim]")
+    elif new_location == Place.WavyTop.COMPUTER_LAB:
+        messages.append("[dim]You step into the computer lab area.[/dim]")
     # Or print a generic message for the direction they travelled in
     else:
         # TODO
@@ -395,6 +450,14 @@ def handle_movement(action: Action):
             )
         else:
             messages.append("[dim]You enter [magenta]WAVB01[/magenta].[/dim]")
+    elif new_location == Place.WavyTop.COMPUTER_LAB:
+        messages.append(
+            "There are a lot of computers here. You wonder if you could log on to one of them."
+        )
+        available_actions["movement"] = {
+            ActionLabel.LOG_ON: Action.USE_COMPUTER,
+            **available_actions["movement"],
+        }
     else:
         if not printed_flavour_message:
             # Fallback for if I haven't written a message for this location yet
