@@ -145,10 +145,11 @@ def action_line(key: str, label: ActionLabel) -> str:
         return f"[magenta]{key}[/magenta]  {label.value}"
 
 
-def main() -> None:
-    term = Terminal()
-    con = Console()
+term = Terminal()
+con = Console()
 
+
+def main() -> None:
     def render() -> ConsoleRenderable:
         actions_widget = "\n".join(
             [
@@ -161,9 +162,11 @@ def main() -> None:
         messages_widget = Panel(
             "\n".join(visible_messages()),
             title=f"{location_str} • level {level} • [dim]facing {facing_direction.name.lower()}[/dim]",
-            subtitle="[dim]more messages below...[/dim]"
-            if messages_scroll_position > 0
-            else None,
+            subtitle=(
+                "[dim]more messages below...[/dim]"
+                if messages_scroll_position > 0
+                else None
+            ),
         )
 
         if computer_mode:
@@ -199,13 +202,16 @@ def handle_shell_keystroke(key: Keystroke):
         if command == "exit":
             computer_log_out()
         elif command:
-            result = subprocess.run(
-                command,
-                shell=True,
-                capture_output=True,
-                text=True,
-                errors="replace",
-            )
+            # On Windows the child process resets the console input mode, so
+            # re-enter cbreak around it to keep keystrokes unbuffered.
+            with term.cbreak():
+                result = subprocess.run(
+                    command,
+                    shell=True,
+                    capture_output=True,
+                    text=True,
+                    errors="replace",
+                )
             output = (result.stdout + result.stderr).rstrip("\n")
             if output:
                 computer_shall_lines.extend(escape(line) for line in output.split("\n"))
@@ -266,15 +272,7 @@ def handle_keystroke(key: Keystroke):
 
 
 def handle_action(action: Action):
-    global \
-        has_looked_at_watch, \
-        current_time, \
-        last_seen_time, \
-        location_str, \
-        picked_up_bar, \
-        current_weather, \
-        chair_spins, \
-        computer_mode
+    global has_looked_at_watch, current_time, last_seen_time, location_str, picked_up_bar, current_weather, chair_spins, computer_mode
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
