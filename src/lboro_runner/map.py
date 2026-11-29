@@ -8,7 +8,9 @@ class Place:
         FACING_MAIN_DOORS = "Facing main doors"
         STUDY_ROOMS_NR_MAIN_ENTRANCE = "Study rooms near main entrance"
         NORTH_CORRIDOR = "North corridor"
-        SOUTH_CORRIDOR = "South corridor"
+        SOUTH_CORRIDOR_1 = "South corridor, section 1"
+        SOUTH_CORRIDOR_2 = "South corridor, section 2"
+        SMALL_STUDY_ROOMS = "Small study rooms"
         KITCHEN = "Kitchen"
         COMPUTER_LAB_AREA = "Computer lab area"
         COMPUTER_LAB = "Computer lab"
@@ -53,7 +55,7 @@ MAP: Map = {
         },
         Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS: {
             E: Place.WavyTop.LOBBY,
-            S: Place.WavyTop.SOUTH_CORRIDOR,
+            S: Place.WavyTop.SOUTH_CORRIDOR_1,
             N: Place.WavyTop.BOTTOM_OF_BROCKINGTON_STAIRS,
         },
         Place.WavyTop.FACING_MAIN_DOORS: {
@@ -66,17 +68,25 @@ MAP: Map = {
             S: Place.WavyTop.LOBBY,
             W: Place.WavyTop.NUCLEAR_AREA_STAIRS,
         },
-        Place.WavyTop.SOUTH_CORRIDOR: {
+        Place.WavyTop.SOUTH_CORRIDOR_1: {
             N: Place.WavyTop.LOBBY_HALFWAY_UPSTAIRS,
+            S: Place.WavyTop.SOUTH_CORRIDOR_2,
+            W: Place.WavyTop.SMALL_STUDY_ROOMS,
+        },
+        Place.WavyTop.SOUTH_CORRIDOR_2: {
+            N: Place.WavyTop.SOUTH_CORRIDOR_1,
             W: Place.WavyTop.KITCHEN,
             S: Place.WavyTop.COMPUTER_LAB_AREA,
             E: Place.WavyTop.BASEMENT_STAIRS_1,
         },
+        Place.WavyTop.SMALL_STUDY_ROOMS: {
+            E: Place.WavyTop.SOUTH_CORRIDOR_1,
+        },
         Place.WavyTop.KITCHEN: {
-            E: Place.WavyTop.SOUTH_CORRIDOR,
+            E: Place.WavyTop.SOUTH_CORRIDOR_2,
         },
         Place.WavyTop.COMPUTER_LAB_AREA: {
-            N: Place.WavyTop.SOUTH_CORRIDOR,
+            N: Place.WavyTop.SOUTH_CORRIDOR_2,
             W: Place.WavyTop.COMPUTER_LAB,
             S: Place.WavyTop.SOUTH_EXIT,
         },
@@ -87,7 +97,7 @@ MAP: Map = {
             N: Place.WavyTop.COMPUTER_LAB_AREA,
         },
         Place.WavyTop.BASEMENT_STAIRS_1: {
-            W: Place.WavyTop.SOUTH_CORRIDOR,
+            W: Place.WavyTop.SOUTH_CORRIDOR_2,
             E: Place.WavyTop.BASEMENT_STAIRS_2,
         },
         Place.WavyTop.BASEMENT_STAIRS_2: {

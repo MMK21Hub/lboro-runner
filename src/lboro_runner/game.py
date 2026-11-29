@@ -18,6 +18,7 @@ class ActionLabel(Enum):
     GO_RIGHT = "Walk right"
     GO_BACK = "Turn around and go back"
     ATTEMPT_ENTER_STUDY_ROOM = "Attempt to enter a study room"
+    PICK_UP_BAR = "Pick up the chocolate bar"
 
 
 class Action(Enum):
@@ -28,6 +29,7 @@ class Action(Enum):
     GO_SOUTH = auto()
     GO_WEST = auto()
     STUDY_ROOM_LOCKED = auto()
+    PICK_UP_BAR = auto()
 
 
 type ActionsMap = dict[ActionLabel, Action]
@@ -38,6 +40,7 @@ last_seen_time: int | None = None
 current_building: type[AnyPlace] = Place.WavyTop
 current_location: AnyPlace = Place.WavyTop.LOBBY
 facing_direction: Cardinal = Cardinal.WEST
+picked_up_bar = False
 
 # Game state that is also UI state
 location_str = "?????"
@@ -176,7 +179,12 @@ def handle_keystroke(key: Keystroke):
 
 
 def handle_action(action: Action):
-    global has_looked_at_watch, current_time, last_seen_time, location_str
+    global \
+        has_looked_at_watch, \
+        current_time, \
+        last_seen_time, \
+        location_str, \
+        picked_up_bar
     match action:
         case Action.CHECK_WATCH:
             messages.append("[dim]You look at your watch.[/dim]")
@@ -203,6 +211,15 @@ def handle_action(action: Action):
             messages.append(
                 "You try to open a study room door. Unfortunately, it's locked."
             )
+        case Action.PICK_UP_BAR:
+            if picked_up_bar:
+                return messages.append("[red]Wait, t-that's no longer allowed![/red]")
+            messages.append("[dim]You pick up the item.[/dim]")
+            messages.append(
+                "Congrats! You got [dark_orange]1x[/dark_orange] [magenta]Cadbury Brunch Chunky Choc Chips[/magenta]."
+            )
+            picked_up_bar = True
+            available_actions["movement"].pop(ActionLabel.PICK_UP_BAR)
 
 
 def handle_movement(action: Action):
@@ -248,6 +265,7 @@ def handle_movement(action: Action):
         messages.append(f"[dim]You walk {action.name.split('_')[1].lower()}.[/dim]")
 
     # Print messages based on the new location, if applicable
+    # Also add any room-specific actions, because I lied about game state only being updated above
     if new_location == Place.WavyTop.STUDY_ROOMS_NR_MAIN_ENTRANCE:
         messages.append(
             "You see a sofa, a table, some spinny chairs, and some medium-sized study rooms."
@@ -256,14 +274,37 @@ def handle_movement(action: Action):
             ActionLabel.ATTEMPT_ENTER_STUDY_ROOM: Action.STUDY_ROOM_LOCKED,
             **available_actions["movement"],
         }
-    if new_location == Place.WavyTop.SOUTH_CORRIDOR:
+    elif new_location == Place.WavyTop.SOUTH_CORRIDOR_1:
         if facing_direction == Cardinal.SOUTH:
             messages.append(
-                "Rooms line both sides of this section of the corridor. You can see even more corridor ahead of you."
+                "You can see even more corridor ahead of you. There seem to be some small study rooms to the right of you."
             )
         elif facing_direction == Cardinal.NORTH:
             messages.append(
-                "Rooms line both sides of this section of the corridor. You can see the lobby up ahead."
+                "There seem to be some small study rooms to the left of you. You can see the lobby up ahead."
+            )
+        else:
+            messages.append(
+                "Rooms line both sides of this section of the corridor. You can go left or right."
+            )
+    elif new_location == Place.WavyTop.SMALL_STUDY_ROOMS:
+        messages.append("This hallway section has a number of small study rooms.")
+        messages.append("[dim]You walk to the end of the corridor.[/dim]")
+        messages.append(
+            "You see something on a windowsill at the end of the corridor. It looks like some sort of [magenta]Cereal Bar With Milk Chocolate Chips, Bran Flakes And Rice Crispies, Half Covered With Milk Chocolate.[/magenta]"
+        )
+        available_actions["movement"] = {
+            ActionLabel.PICK_UP_BAR: Action.PICK_UP_BAR,
+            **available_actions["movement"],
+        }
+    elif new_location == Place.WavyTop.SOUTH_CORRIDOR_2:
+        if facing_direction == Cardinal.SOUTH:
+            messages.append(
+                "Rooms line both sides of this section of the corridor. The area ahead looks a bit more open."
+            )
+        elif facing_direction == Cardinal.NORTH:
+            messages.append(
+                "Rooms line both sides of this section of the corridor. You can see even more corridor ahead of you."
             )
         else:
             messages.append(
