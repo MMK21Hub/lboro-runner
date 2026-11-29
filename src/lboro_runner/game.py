@@ -1,6 +1,7 @@
 import getpass
 import os
 import platform
+import subprocess
 from enum import Enum, auto
 
 from blessed import Terminal
@@ -8,6 +9,7 @@ from blessed.keyboard import Keystroke
 from rich import print as rich_print
 from rich.console import Console, ConsoleRenderable, Group
 from rich.live import Live
+from rich.markup import escape
 from rich.panel import Panel
 
 from lboro_runner.map import MAP, AnyPlace, Cardinal, Place
@@ -62,7 +64,8 @@ available_actions: dict[str, ActionsMap] = {
     "other": {ActionLabel.CHECK_WATCH: Action.CHECK_WATCH},
 }
 computer_mode = False
-computer_shall_lines = []
+computer_shall_lines: list[str] = []  # already rich-escaped
+shell_input = ""
 
 # UI state only
 MAX_MESSAGES_TO_SHOW = 10
@@ -163,9 +166,13 @@ def main() -> None:
             else None,
         )
 
-        computer_shell_widget = Panel(
-            "\n".join(computer_shall_lines), title=shell_prompt()
-        )
+        if computer_mode:
+            shell_lines = computer_shall_lines[-MAX_MESSAGES_TO_SHOW:]
+            prompt_line = escape(f"{shell_prompt()} {shell_input}") + "█"
+            computer_shell_widget = Panel(
+                "\n".join([*shell_lines, prompt_line]), title="WAV001 PC 1"
+            )
+            return Group(messages_widget, computer_shell_widget)
 
         return Group(
             messages_widget,
@@ -183,8 +190,45 @@ def main() -> None:
                 live.update(render(), refresh=True)
 
 
+def handle_shell_keystroke(key: Keystroke):
+    global shell_input
+    if key.name == "KEY_ENTER":
+        command = shell_input.strip()
+        computer_shall_lines.append(escape(f"{shell_prompt()} {shell_input}"))
+        shell_input = ""
+        if command == "exit":
+            computer_log_out()
+        elif command:
+            result = subprocess.run(
+                command,
+                shell=True,
+                capture_output=True,
+                text=True,
+                errors="replace",
+            )
+            output = (result.stdout + result.stderr).rstrip("\n")
+            if output:
+                computer_shall_lines.extend(escape(line) for line in output.split("\n"))
+    elif key.name in ("KEY_BACKSPACE", "KEY_DELETE"):
+        shell_input = shell_input[:-1]
+    elif str(key) == "\x04":  # Ctrl+D
+        computer_log_out()
+    elif not key.is_sequence and key.isprintable():
+        shell_input += str(key)
+
+
+def computer_log_out():
+    global computer_mode, shell_input
+    computer_mode = False
+    shell_input = ""
+    computer_shall_lines.clear()
+    messages.append("[dim]You log out and grab your rucksack.[/dim]")
+
+
 def handle_keystroke(key: Keystroke):
     global messages_scroll_position
+    if computer_mode:
+        return handle_shell_keystroke(key)
     action = actions_mapping().get(key)
     if action:
         _, action = action
